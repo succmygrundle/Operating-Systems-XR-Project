@@ -1,0 +1,180 @@
+CYBEROS — ADD-ON FOR YOUR EXISTING ALVERNIAOS NODE WEBSITE
+Prepared November 13, 2026
+
+This small package adds the supplied CVE AR Globe to CyberOS. You do NOT
+need to upload the full AlverniaOS ZIP. Unzip this package on your computer
+and upload only the files/folder listed below.
+
+WHY THIS UPDATE HAS A SERVER FILE
+
+The original globe used PHP for NVD data and OpenAI voice. Your working
+AlverniaOS package uses Node.js. Copying its PHP files into your app's public
+folder would not make those services run. This add-on converts them to
+private Node routes and adds one small routing change to server.js.
+No npm install, new database, authentication, or build setting is required.
+
+UPLOAD THESE FOUR ITEMS
+
+1. public/cyber/       -> your running app's public/cyber/ (entire folder)
+2. runtime/cyber.mjs   -> your running app's runtime/cyber.mjs (new file)
+3. server.js           -> replace the running app's server.js
+4. public/apps.json    -> replace the running app's public/apps.json
+
+Do not replace the whole public/ or runtime/ folders. Merge the new files
+into those existing folders so TutorOS, DiamondOS, and MeditateOS stay there.
+The other apps are not bundled again in this incremental update.
+
+HOSTINGER FILE MANAGER STEPS
+
+1. Open Hostinger > Websites > your website dashboard > File Manager.
+
+2. Locate the server.js used by your running app. On newer deployments,
+   start under your domain's hbuilds/current/nodejs/ directory. If your
+   startup entry is dist/server.js, open that dist/ folder instead. A legacy
+   deployment may still use the domain's nodejs/ folder.
+
+   The correct app directory contains server.js, runtime/, and public/.
+   Inside public/ you should see your current apps.json, index.html, tutor/,
+   diamond/, and (if installed) meditate/.
+
+   The Node app serves public/ NEXT TO its server.js. Do not assume the
+   domain's separate public_html/ directory is this same public/ directory.
+
+3. Download backups of the current server.js and public/apps.json to your
+   computer before replacing them.
+
+4. Upload the entire cyber folder from this package's public/ directory into
+   the live public/ directory. Keep its js/, vendor/, and assets/ folders
+   together. If File Manager only accepts files, create matching subfolders
+   and upload each folder's files, or upload/extract only this small add-on
+   ZIP in a temporary folder and move the listed files into place.
+
+5. Upload runtime/cyber.mjs into the existing runtime/ folder. It belongs
+   beside core.mjs, outside public/.
+
+6. Replace server.js with this package's server.js, then replace
+   public/apps.json with this package's public/apps.json. The supplied
+   server is based on your working AlverniaOS v1.1.0 package. It preserves
+   the tutor's existing API handlers and startup behavior.
+
+   If you have independently edited server.js since that package, use
+   SERVER_CHANGES.patch to merge only the CyberOS route instead. If you
+   have added more menu apps, use the targeted catalog edit below.
+
+7. In the Hostinger website dashboard, click Running > Restart. This loads
+   the small server change without a rebuild. Keep your working Node
+   version, startup file, output directory, and build/start commands.
+
+8. Hard-refresh the main menu (Ctrl+F5), then click CyberOS. It opens
+   /cyber/. Search the menu for CVE or globe to find it. Use the AlverniaOS
+   link on the globe page to return to the menu.
+
+CHECK THE INSTALLATION
+
+- /api/cyber/status should return JSON with app: CyberOS and runtime: node.
+  voice: false is expected when no OpenAI key is configured.
+- /cyber/ opens the original globe on a WebGL-capable browser. List view
+  opens the accessible, searchable CVE list. It also appears automatically
+  when WebGL is unavailable.
+- /api/cyber/nvd fetches critical CVSS v3 CVEs published in the last 30 days
+  and CVEs added to CISA KEV in that period. A first request can take a while;
+  the server spaces NVD requests and caches results. The page immediately
+  displays the dated bundled snapshot while checking the live service.
+- A live feed is labeled Live NVD. Partial results and stale cached results
+  are labeled separately. If NVD cannot be reached, the page keeps the
+  supplied September 23, 2026 snapshot. That is historical, not live data.
+
+TARGETED MENU EDIT
+
+If your apps.json includes newer changes, edit its EXISTING object with
+"id": "cyber" rather than replacing the whole catalog:
+
+{
+  "id": "cyber",
+  "name": "CyberOS",
+  "description": "Explore CVEs on an interactive AR globe with optional voice guidance.",
+  "keywords": "cyber cyberos cyber os security cybersecurity vulnerabilities cve nvd cisa kev threat globe ar network computing",
+  "icon": 0,
+  "href": "./cyber/",
+  "action": "Open CVE Globe"
+}
+
+The essential change is "href": null -> "href": "./cyber/".
+The main index.html and existing icon do not need changing. The supplied
+catalog preserves TutorOS -> ./tutor/, SportsOS -> ./diamond/, and
+MeditateOS -> ./meditate/. Installing this add-on does not install those
+three apps if they are not already on your server.
+
+OPTIONAL VOICE — SERVER ENVIRONMENT VARIABLES ONLY
+
+The globe and list work without an OpenAI account or API key. Ask uses a
+recording -> transcription -> answer -> speech workflow. It is push-to-talk,
+not a continuous Realtime voice session.
+
+Required only for Ask:
+  OPENAI_API_KEY        Your existing server-side OpenAI key can be reused.
+
+Optional:
+  NVD_API_KEY           Raises NVD's request allowance; not required.
+  CYBER_VOICE_PASSCODE  Restricts paid voice requests to visitors with a code.
+                       The code is kept in browser session storage for the tab.
+  CYBER_CHAT_MODEL      Override the CyberOS chat model.
+  CYBER_STT_MODEL       Override the transcription model.
+  CYBER_TTS_MODEL       Override the speech model.
+  CYBER_TTS_VOICE       Override the speech voice (default alloy).
+
+STT_MODEL, TTS_MODEL, and TTS_VOICE are reused if already configured and no
+CyberOS-specific override is present. Tutor settings are not modified.
+
+Set keys in Hostinger's server Environment Variables, then restart the app
+to load runtime changes. Never put a secret in apps.json, index.html, public/,
+or a VITE_ variable. This package contains no PHP key configuration files.
+If any action triggers a redeployment, keep this add-on in the source used
+for that deployment (see below).
+
+Current defaults retained/adapted from the supplied app:
+  Chat: gpt-6-luna, with gpt-4.1-mini as a model-unavailable fallback.
+  Transcription: gpt-transcribe, with gpt-4o-mini-transcribe as a fallback.
+  Speech: gpt-4o-mini-tts, then tts-1; browser speech is the final fallback.
+
+OpenAI's current documentation schedules the legacy /audio/speech models
+to shut down January 6, 2027. This existing integration retains browser
+speech fallback. An upgrade to Realtime speech would require another
+client/server change; changing TTS_MODEL to a Realtime model is insufficient.
+
+Microphone and immersive XR need HTTPS. Permit the microphone when using
+Ask. Headset/hand tracking depends on the device and browser. The app caps
+recordings at 15 seconds and releases microphone tracks when recording
+stops or the page closes. Spoken input and CVE context are sent to OpenAI;
+the reply is AI-generated. No user signup is added.
+
+KEEP THE UPDATE ON FUTURE DEPLOYMENTS
+
+Hostinger overwrites managed live folders when it deploys a new build.
+File Manager edits affect the current live copy, not the stored source ZIP.
+Keep these four items in your original AlverniaOS project as well. Your
+existing build copies public/ and runtime/ automatically.
+
+For ongoing source updates without full ZIP uploads, connect a GitHub/GitLab
+repository and commit the changed files there. Do not redeploy an old ZIP
+that lacks CyberOS, because that would remove this update.
+
+ROLLBACK
+
+Restore the saved server.js and apps.json, then restart. The unused cyber/
+folder and runtime/cyber.mjs can remain until you decide to remove them.
+
+SOURCES CHECKED
+
+Hostinger file structure, Restart, and deployment persistence:
+https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/
+https://www.hostinger.com/support/how-to-edit-or-add-environment-variables-after-deployment/
+
+NVD API and data update notes:
+https://nvd.nist.gov/developers/vulnerabilities
+https://www.nist.gov/itl/nvd
+
+OpenAI models and the legacy speech API schedule:
+https://developers.openai.com/api/docs/models/gpt-6-luna
+https://developers.openai.com/api/docs/models/gpt-transcribe
+https://developers.openai.com/api/docs/guides/text-to-speech

@@ -1,0 +1,89 @@
+CYBEROS INTEGRATION REVIEW — November 13, 2026
+
+Original: cve-ar-globe (1).zip
+Target: existing AlverniaOS v1.1.0 Node deployment, after the MeditateOS add-on.
+
+WHAT THE ORIGINAL APP CONTAINS
+
+- A Three.js globe with local library files and an Earth texture.
+- WebXR AR/VR entry, surface placement, controller/hand interactions,
+  pinch selection, drag rotation, two-hand scaling, and an Exit AR control.
+- CVE filters, severity/category markers, and a selected-record panel.
+- NVD CVE API 2.0 integration, including NVD's CISA KEV fields, and an
+  embedded September 23, 2026 fallback snapshot with 40 records.
+- An OpenAI voice chain: microphone recording, STT, chat, TTS, and browser
+  speech fallback. PHP proxy endpoints originally handled those calls.
+
+FINDINGS AND CHANGES
+
+1. Hosting mismatch: PHP endpoints cannot execute inside the existing
+   static-file Node handler. Replaced them with private Node endpoints at
+   /api/cyber/status, /nvd, /chat, /stt, /tts. No new npm dependencies.
+   The original PHP files, PHP configuration, and .htaccess files are not
+   included in the served folder. Keys stay in server environment variables.
+
+2. Menu integration: CyberOS now opens ./cyber/. Search keywords include
+   CVE, NVD, KEV, globe, and cybersecurity. The original tile icon and A-Z
+   ordering are preserved. All other catalog entries are unchanged.
+
+3. Navigation and branding: CyberOS title/header, a return-to-AlverniaOS
+   link, and trailing-slash redirects for the new route. Existing TutorOS
+   and DiamondOS handlers and startup conventions are retained.
+
+4. Reliable loading: historical data appears immediately while checking
+   NVD. The server deduplicates concurrent requests, caches results, spaces
+   NVD calls, paginates bounded result sets, and backs off after failures.
+   Stale cached data and partial coverage are visibly distinguished from
+   a successful full fetch. A valid empty result stays empty.
+
+5. Interpretation: coordinates are approximate vendor headquarters. They
+   are not attacker origins, incident locations, or the locations of
+   vulnerable installations. Vendor matching and the original ranking
+   formula are heuristics. The two-query feed covers recent critical CVSS
+   v3 publications plus recent KEV additions; it is not all global threats.
+   Classification and HQ mapping remain those supplied by the original app.
+   The bundled snapshot was retained, not comprehensively re-audited.
+
+6. Browser support: added a responsive list view with search, time filters,
+   CVE selection/details, source links, and optional voice. It is available
+   from the toolbar and opens automatically if 3D initialization fails.
+   The original globe, geometry, texture, and XR gesture code remain.
+
+7. Voice: raw audio upload adapted for Node; recordings capped at 15 seconds
+   and 6 MiB server-side. Microphone tracks stop after recording. Added a
+   guard against overlapping starts, keyboard activation of Ask, and
+   per-tab optional passcode storage. Responses are length-limited; returned
+   focus IDs must belong to the supplied CVE list. Origin checks, request
+   size limits, timeouts, and in-process voice request limits are included.
+   Rate limits reset on server restart and are not a replacement for an
+   optional passcode. Paid OpenAI requests require a valid server key.
+
+8. Data normalization: corrected the date-window check to exclude future
+   and malformed dates, and preserved CVSS v4 when older metric arrays are
+   present but empty. Font downloads still use Google Fonts; core 3D files
+   and the Earth texture are hosted locally.
+
+VALIDATION
+
+- JavaScript and server syntax checks passed.
+- Existing AlverniaOS build passed.
+- All 12 existing startup/routing/static-asset tests passed, including
+  production startup without API keys and TutorOS/DiamondOS asset routes.
+- Five Node adapter tests passed using mocked upstream services: no-key
+  behavior; NVD caching/deduplication/stale/partial/empty/failure behavior;
+  voice origin/passcode/input limits; STT/TTS forwarding; model reply focus
+  constraints; and request rate limits.
+- Three feed/data tests passed: immediate dated snapshot, accurate stale
+  labeling, outage fallback, date windows, and CVSS metric fallback.
+- Browser: searched the main menu for CVE, launched CyberOS, searched Cisco,
+  selected the 30-day filter, opened a CVE's details, verified an empty
+  search, and returned to AlverniaOS. Other app links remained present.
+
+LIMITS
+
+The test browser had WebGL disabled, so it exercised the list fallback.
+The preview used the supplied snapshot; live NVD data was not verified in
+this environment. API contract tests used mocked upstream responses and
+did not make paid OpenAI calls. Headset rendering, real microphone/audio
+round trips, and AR/VR hand gestures need a device test after installation.
+This task did not edit or publish to the user's Hostinger account.
