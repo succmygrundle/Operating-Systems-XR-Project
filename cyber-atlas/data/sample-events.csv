@@ -1,0 +1,11 @@
+id,timestamp,source_ip,destination_ip,latitude,longitude,event_type,description
+EVT-001,2026-11-18T09:00:00Z,192.0.2.10,198.51.100.20,40.7128,-74.0060,failed_login,Repeated failed login attempts in synthetic scenario
+EVT-002,2026-11-18T09:01:00Z,192.0.2.15,198.51.100.30,51.5074,-0.1278,port_scan,Synthetic connection sweep across several ports
+EVT-003,2026-11-18T09:02:00Z,192.0.2.21,198.51.100.31,35.6762,139.6503,malware_signature,Simulated malware signature alert
+EVT-004,2026-11-18T09:03:00Z,192.0.2.25,198.51.100.32,-33.8688,151.2093,normal_login,Expected synthetic login activity
+EVT-005,2026-11-18T09:04:00Z,192.0.2.33,198.51.100.33,48.8566,2.3522,unusual_transfer,Unusual synthetic outbound transfer volume
+EVT-006,2026-11-18T09:05:00Z,192.0.2.39,198.51.100.34,37.7749,-122.4194,normal_login,Expected synthetic user activity
+EVT-007,2026-11-18T09:06:00Z,192.0.2.45,198.51.100.35,52.5200,13.4050,failed_login,Authentication failures above configured threshold
+EVT-008,2026-11-18T09:07:00Z,192.0.2.51,198.51.100.36,-23.5505,-46.6333,port_scan,Synthetic reconnaissance pattern
+EVT-009,2026-11-18T09:08:00Z,192.0.2.57,198.51.100.37,19.4326,-99.1332,normal_login,Expected synthetic activity
+EVT-010,2026-11-18T09:09:00Z,192.0.2.61,198.51.100.38,55.7558,37.6173,malware_signature,Simulated signature match in test data

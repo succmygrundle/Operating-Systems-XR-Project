@@ -1,0 +1,16 @@
+{
+  "counts": {
+    "submitted": 10,
+    "enqueued": 10,
+    "rejected": 0,
+    "dropped": 0,
+    "duplicates": 0,
+    "written": 10,
+    "flagged": 7,
+    "reader_error": "",
+    "queue_capacity": 32,
+    "elapsed_seconds": 0.0264
+  },
+  "accounting_ok": true,
+  "exported_features": 10
+}

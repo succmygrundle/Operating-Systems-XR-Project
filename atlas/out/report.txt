@@ -1,0 +1,11 @@
+RUN SUCCESS
+submitted: 10
+enqueued: 10
+written: 10
+rejected: 0
+dropped: 0
+duplicates: 0
+flagged: 7
+queue_size: 32
+elapsed_seconds: 0.0264
+accounting_ok: True

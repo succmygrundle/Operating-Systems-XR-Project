@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1B2D">
+<title>Threat Atlas · CyberOS · Os.edu</title>
+<!-- Threat Atlas + SentinelOS by Nicholas Koch (CS 310). Python pipeline: /cyber-atlas/coordinator.py on the server.
+     Viewer: the student's CesiumJS globe (CesiumJS 1.147 bundled in ../vendor/cesium, no CDN or token needed),
+     plus a hands-first three.js globe for VR, phone AR and as a fallback. -->
+<link rel="stylesheet" href="../vendor/cesium/Widgets/widgets.css">
+<style>
+:root{--bg:#0F1B2D;--panel:#16294A;--ink:#F4F2EC;--muted:#B9C6D6;--accent:#3DD6C5;--line:#2A4068}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Segoe UI",Arial,sans-serif}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:100%}#stage{position:relative;min-width:0}#globe,.atlas-three{position:absolute;inset:0;width:100%;height:100%}
+.atlas-three{display:none;touch-action:none;cursor:grab}
+#badge{position:absolute;left:12px;bottom:12px;z-index:5;font-size:12px;color:var(--muted);background:#0f1b2de8;border:1px solid var(--line);padding:6px 10px;border-radius:999px}
+#xrbar{position:absolute;right:52px;top:8px;z-index:6;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+#xrhint{font-size:12px;color:var(--muted);background:#0f1b2de8;border:1px solid var(--line);padding:6px 10px;border-radius:999px;max-width:300px}
+#keys{position:absolute;left:12px;top:12px;z-index:5;font-size:12px;color:var(--muted);background:#0f1b2de8;border:1px solid var(--line);padding:6px 10px;border-radius:10px;line-height:1.5;max-width:min(330px,60%)}
+#keys kbd{font:600 11px ui-monospace,Menlo,Consolas,monospace;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+#globe canvas:focus-visible,.atlas-three:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+@media(max-width:800px){#keys{display:none}}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:18px 20px 90px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+nav.top{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#0F1B2D;color:var(--ink);font:600 14px system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn:hover,.btn:focus-visible{border-color:var(--accent)}.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.btn.primary{background:var(--accent);color:#0F1B2D;border-color:var(--accent)}.btn[hidden]{display:none}
+.btn.pulse{animation:pulse 1.2s ease 3}@keyframes pulse{50%{box-shadow:0 0 0 8px #3dd6c555}}
+h1{font-size:25px;margin:0}h1 span{color:var(--accent)}.sub{color:var(--muted);font-size:13px;margin:4px 0 0}
+label,.label{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--accent)}
+select,input[type=file]{width:100%;margin-top:8px;padding:10px;font-size:14px;color:var(--ink);background:#0F1B2D;border:1px solid var(--line);border-radius:8px;min-height:44px}
+#status{font-size:14px;color:var(--ink);line-height:1.5}.legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.legend li{display:flex;align-items:center;gap:10px;font-size:14px}.dot{width:13px;height:13px;border-radius:50%;border:1px solid #fff8;flex:none}
+.legend .n{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+#drop{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:#0f1b2dd9;border:4px dashed var(--accent);color:var(--ink);font:700 28px system-ui,sans-serif;text-align:center;padding:24px}
+body.dragging #drop{display:grid}
+#detail{background:#0F1B2D;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;line-height:1.55;min-height:155px;overflow-wrap:anywhere}
+#detail b{color:var(--accent)}.note{font-size:11px;color:var(--muted);line-height:1.45}
+#loadError{display:none;color:#ffd18a;font-size:12px;line-height:1.45}
+#events{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto}
+#events button{width:100%;min-height:44px;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0F1B2D;color:var(--ink);font:13px system-ui,sans-serif;cursor:pointer}
+#events button[aria-current="true"]{border-color:var(--accent);background:#123345}
+#events .sc{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+#report{background:#0F1B2D;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;margin:8px 0 0;color:var(--muted)}
+#report b{color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:800px){#app{grid-template-columns:1fr;grid-template-rows:55% 45%}aside{border-left:none;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage"><div id="globe"></div><div id="badge">Starting 3D globe…</div>
+    <div id="keys" aria-hidden="true">Drag to spin · scroll or pinch to zoom · click a dot<br><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> turn · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>N</kbd>/<kbd>P</kbd> next/previous · <kbd>F</kbd> filter · <kbd>0</kbd> reset</div>
+    <div id="xrbar"><span id="xrhint" hidden></span><button class="btn primary" id="enterVR" hidden>Enter VR · hands</button><button class="btn primary" id="enterAR" hidden>View in AR</button></div>
+  </main>
+  <aside>
+    <nav class="top" aria-label="Navigation"><a class="btn" href="../">← CyberOS</a><a class="btn" href="../guide/">What to say</a></nav>
+    <header><h1>Threat <span>Atlas</span></h1><p class="sub">SentinelOS synthetic security events on a 3D globe · Python pipeline by Nicholas Koch</p></header>
+    <section><label for="minSev">Show severity</label>
+      <select id="minSev">
+        <option value="0">All (LOW and above)</option><option value="1">MEDIUM and above</option>
+        <option value="2">HIGH and above</option><option value="3">CRITICAL only</option>
+      </select>
+    </section>
+    <div id="status">Waiting for event data…</div>
+    <ul class="legend" id="legend"></ul>
+    <section><label>Selected event</label><div id="detail">Select a colored point on the globe to inspect its event.</div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="prev">← Previous</button><button class="btn" id="next">Next →</button></div></section>
+    <section><span class="label">Events by threat score</span><ul id="events"></ul></section>
+    <section><span class="label">Pipeline run</span><pre id="report">Loading report…</pre></section>
+    <section><label for="csv">Analyze a CSV of events</label>
+      <input id="csv" type="file" accept=".csv,text/csv">
+      <p class="note">Or drag a file anywhere onto this page. Columns: id, timestamp, source_ip, destination_ip, latitude, longitude, event_type, description. When this server has Python 3, files up to 512 KB run through <code>coordinator.py</code> (reader process → bounded queue → processor process). Otherwise, and for bigger files, the same rules run in your browser, without the process queue.</p>
+      <div class="row"><label for="queue" style="margin:0">Queue size</label><select id="queue" style="width:auto;margin:0"><option>2</option><option>4</option><option>8</option><option>16</option><option selected>32</option><option>128</option></select>
+      <button class="btn" id="sample">Reload sample</button></div>
+    </section>
+    <section><label for="file">Load another GeoJSON file</label>
+      <input id="file" type="file" accept=".geojson,.json">
+      <p class="note">The globe first reads <code>out/events.js</code>, generated by the Python exporter. All included IP addresses and events are synthetic.</p>
+    </section>
+    <div id="loadError"></div>
+  </aside>
+</div>
+<div id="drop" aria-hidden="true">Drop a CSV of events (or a GeoJSON file) to put it on the globe</div>
+<script src="out/events.js"></script>
+<script type="module">
+import { createAtlasGlobe } from './atlas-globe.js';
+
+const SEVERITIES=["LOW","MEDIUM","HIGH","CRITICAL"], FILTER_LABELS=["All","Medium+","High+","Critical"];
+const COLORS={LOW:"#5BC0BE",MEDIUM:"#F2C94C",HIGH:"#F2994A",CRITICAL:"#EB5757"};
+const $=id=>document.getElementById(id);
+let viewer=null, events=[], selected=null, entityRows=[], report=null, ranOn='Python pipeline (bundled sample run)';
+const sample=window.THREAT_ATLAS_DATA;
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function minLevel(){return Number.parseInt($("minSev").value,10);}
+function visible(e){return SEVERITIES.indexOf(e.sev)>=minLevel();}
+const ranked=()=>events.filter(visible).sort((a,b)=>b.score-a.score||String(a.id).localeCompare(String(b.id)));
+
+// ---------- The hands-first three.js globe (VR, phone AR, and the fallback when CesiumJS is offline) ----------
+const globe3=createAtlasGlobe({host:$("stage"),colors:COLORS,
+  onSelect:e=>showDetail(e,{fly:false}),
+  onFilter:()=>setFilter((minLevel()+1)%4),
+  onNext:()=>step(1),
+  onSession:(on)=>{$("badge").textContent=on?"In headset · point and pinch":(viewer?"Renderer: CesiumJS 3D globe":"Renderer: three.js globe (CesiumJS offline)");}});
+
+function showDetail(e,{fly=true}={}){
+  selected=e||null;
+  globe3.select(selected,{spin:fly&&!viewer});
+  for(const b of $("events").querySelectorAll("button"))b.setAttribute("aria-current",String(b.dataset.id===selected?.id));
+  if(!e){$("detail").textContent="Select a colored point on the globe to inspect its event.";return;}
+  $("detail").innerHTML=
+    `<b>Event #${escapeHtml(e.id)}</b><br>Severity: ${escapeHtml(e.sev)} (${escapeHtml(e.score)}/100)`+
+    `<br>Flagged: ${e.flagged?"Yes":"No"}<br>Type: ${escapeHtml(e.type)}<br>Time: ${escapeHtml(e.ts)}`+
+    `<br>Source IP: ${escapeHtml(e.ip)}<br>Destination IP: ${escapeHtml(e.dst)}`+
+    `<br>Place: ${escapeHtml(e.place)}<br>Lat/Lon: ${Number(e.lat).toFixed(4)}, ${Number(e.lon).toFixed(4)}`+
+    `<br><br><b>Analysis</b><br>${escapeHtml(e.analysis)}<br>${escapeHtml(e.description)}`;
+  if(fly&&viewer)viewer.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(e.lon,e.lat,4.5e6),duration:1.2});
+}
+function step(delta){
+  const list=ranked(); if(!list.length)return false;
+  let i=list.indexOf(selected);
+  i=i<0?(delta>0?0:list.length-1):(i+delta+list.length)%list.length;
+  showDetail(list[i]);
+  return true;
+}
+function setFilter(level){$("minSev").value=String(level);refresh();}
+function refresh(){
+  const shown=events.filter(visible);
+  $("status").textContent=events.length?`Showing ${shown.length} of ${events.length} events`:"No events loaded. Run coordinator.py first.";
+  $("legend").innerHTML=SEVERITIES.map(s=>{
+    const total=events.filter(e=>e.sev===s).length, count=shown.filter(e=>e.sev===s).length;
+    return `<li style="opacity:${SEVERITIES.indexOf(s)>=minLevel()?1:.35}"><span class="dot" style="background:${COLORS[s]}"></span>${s}<span class="n">${count} / ${total}</span></li>`;
+  }).join("");
+  $("events").innerHTML=ranked().map(e=>`<li><button data-id="${escapeHtml(e.id)}" aria-current="${e===selected}"><span class="dot" style="background:${COLORS[e.sev]}"></span>${escapeHtml(e.id)} · ${escapeHtml(e.type)}<span class="sc">${escapeHtml(e.score)}</span></button></li>`).join("");
+  for(const row of entityRows) row.entity.show=visible(row.event);
+  globe3.refresh(FILTER_LABELS[minLevel()]);
+  if(selected&&!visible(selected))showDetail(null);
+}
+function fromGeoJSON(data){
+  return (data.features||[]).map(f=>{
+    const p=f.properties||{}, c=(f.geometry||{}).coordinates||[];
+    return {id:p.id,ts:p.timestamp,ip:p.src_ip,dst:p.dst_ip,sev:SEVERITIES.includes(p.severity)?p.severity:"LOW",
+      place:p.place||"Synthetic location",type:p.event_type||"unknown",description:p.description||"",
+      analysis:p.analysis||"",score:p.threat_score??0,flagged:!!p.flagged,lon:Number(c[0]),lat:Number(c[1])};
+  }).filter(e=>Number.isFinite(e.lon)&&Number.isFinite(e.lat));
+}
+function loadGeoJSON(data){
+  events=fromGeoJSON(data);selected=null;
+  if(viewer){viewer.entities.removeAll();entityRows=[];
+    for(const e of events){
+      const color=Cesium.Color.fromCssColorString(COLORS[e.sev]||COLORS.LOW);
+      const entity=viewer.entities.add({position:Cesium.Cartesian3.fromDegrees(e.lon,e.lat),
+        point:{pixelSize:e.sev==="CRITICAL"?17:14,color,outlineColor:Cesium.Color.WHITE,outlineWidth:1,disableDepthTestDistance:Number.POSITIVE_INFINITY},
+        properties:{eventId:e.id}});
+      entityRows.push({entity,event:e});
+    }
+  }
+  globe3.setEvents(events,visible);
+  refresh();showDetail(null);
+  if(viewer&&events.length){
+    const positions=events.map(e=>Cesium.Cartesian3.fromDegrees(e.lon,e.lat));
+    viewer.camera.flyToBoundingSphere(Cesium.BoundingSphere.fromPoints(positions),{duration:1.5});
+  }
+}
+function showReport(text,where){
+  report=text?Object.fromEntries(String(text).split("\n").map(l=>l.split(": ")).filter(p=>p.length===2)):null;
+  ranOn=where;
+  $("report").innerHTML=text?`<b>${escapeHtml(where)}</b>\n${escapeHtml(text)}`:escapeHtml(where);
+}
+
+// ---------- CesiumJS (the student's renderer); falls back to the three.js globe ----------
+// CesiumJS ships with this app (../vendor/cesium, Apache-2.0), so the globe works offline and needs no Cesium ion
+// token. The jsDelivr copy is only a second chance if the bundled files are missing.
+const CESIUM_SOURCES=[new URL("../vendor/cesium/",location.href).href,"https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/"];
+function loadScript(base){
+  return new Promise((resolve,reject)=>{
+    window.CESIUM_BASE_URL=base;
+    const s=document.createElement("script");s.src=base+"Cesium.js";
+    const t=setTimeout(()=>{s.remove();reject(new Error("CesiumJS took too long to load."));},15000);
+    s.onload=()=>{clearTimeout(t);window.Cesium?resolve():reject(new Error("CesiumJS did not start."));};
+    s.onerror=()=>{clearTimeout(t);s.remove();reject(new Error("CesiumJS could not load from "+base));};
+    document.head.appendChild(s);
+  });
+}
+async function loadCesium(){
+  if(window.Cesium)return;
+  let last;
+  for(const base of CESIUM_SOURCES){try{await loadScript(base);return;}catch(err){last=err;}}
+  throw last;
+}
+function startGlobe(){
+  Cesium.Ion.defaultAccessToken=undefined;   // no Cesium ion services are used
+  const imagery=Cesium.ImageryLayer.fromProviderAsync(
+    Cesium.TileMapServiceImageryProvider.fromUrl(Cesium.buildModuleUrl("Assets/Textures/NaturalEarthII")));
+  viewer=new Cesium.Viewer("globe",{
+    baseLayer:imagery,baseLayerPicker:false,geocoder:false,homeButton:true,sceneModePicker:false,
+    navigationHelpButton:false,animation:false,timeline:false,fullscreenButton:true,
+    infoBox:false,selectionIndicator:false,shouldAnimate:true,showRenderLoopErrors:false,
+    terrainProvider:new Cesium.EllipsoidTerrainProvider()
+  });
+  viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString("#15325a");
+  viewer.scene.renderError.addEventListener?.((scene,err)=>{console.warn("CesiumJS render error",err);fallbackGlobe("CesiumJS stopped rendering");});
+  viewer.scene.globe.enableLighting=true;
+  viewer.scene.backgroundColor=Cesium.Color.fromCssColorString("#07111f");
+  // Mouse, touch and pen come from CesiumJS itself (drag spins, scroll or pinch zooms, right-drag zooms, middle-drag
+  // or two-finger twist tilts). The keyboard is added below. The canvas takes focus so the keys work after a click.
+  const ssc=viewer.scene.screenSpaceCameraController;
+  ssc.minimumZoomDistance=2.5e5; ssc.maximumZoomDistance=4.5e7;
+  viewer.canvas.tabIndex=0;
+  viewer.canvas.setAttribute("aria-label","Threat Atlas globe. Drag to spin, scroll or pinch to zoom, arrow keys to turn.");
+  viewer.canvas.addEventListener("pointerdown",()=>viewer.canvas.focus({preventScroll:true}));
+  viewer.screenSpaceEventHandler.setInputAction(click=>{
+    const picked=viewer.scene.pick(click.position);
+    const row=picked&&picked.id?entityRows.find(x=>x.entity===picked.id):null;
+    showDetail(row?row.event:null,{fly:false});
+  },Cesium.ScreenSpaceEventType.LEFT_CLICK);
+  $("badge").textContent="Renderer: CesiumJS 3D globe";
+}
+
+// ---------- The same validation and scoring rules as coordinator.py, for servers without Python ----------
+const REQUIRED=["id","timestamp","source_ip","destination_ip","latitude","longitude","event_type","description"];
+const RULES=[["malware",96,"Synthetic malware-signature match"],["unusual_transfer",84,"Unusual synthetic data-transfer pattern"],
+  ["port_scan",78,"Reconnaissance-like connection pattern"],["failed_login",55,"Authentication-failure pattern"],["normal",5,"Expected synthetic activity"]];
+const NUM=/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+function parseCSV(text){
+  const rows=[];let row=[],f="",q=false;
+  text=text.replace(/^﻿/,"");
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+    else if(c==='"')q=true;else if(c===','){row.push(f);f="";}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f="";}
+    else f+=c;}
+  if(f||row.length){row.push(f);rows.push(row);}
+  return rows.filter(r=>r.some(v=>v.trim()));
+}
+function browserPipeline(text){
+  const rows=parseCSV(text), head=(rows.shift()||[]).map(h=>h.trim());
+  const counts={submitted:0,enqueued:0,written:0,rejected:0,dropped:0,duplicates:0,flagged:0};
+  if(!REQUIRED.every(k=>head.includes(k)))throw new Error("CSV is missing one or more required column headers.");
+  const seen=new Set(), features=[];
+  for(const r of rows){counts.submitted++;
+    const o=Object.fromEntries(head.map((h,i)=>[h,(r[i]??"").trim()]));
+    const lat=Number(o.latitude), lon=Number(o.longitude);
+    if(REQUIRED.some(k=>!o[k])||!NUM.test(o.latitude)||!NUM.test(o.longitude)||!Number.isFinite(lat)||!Number.isFinite(lon)||lat<-90||lat>90||lon<-180||lon>180){counts.rejected++;continue;}
+    counts.enqueued++;
+    if(seen.has(o.id)){counts.duplicates++;continue;}seen.add(o.id);
+    const kind=o.event_type.toLowerCase(), rule=RULES.find(([t])=>kind.includes(t));
+    const score=rule?rule[1]:12, sev=score>=90?"CRITICAL":score>=75?"HIGH":score>=40?"MEDIUM":"LOW", flagged=score>=55;
+    counts.written++;if(flagged)counts.flagged++;
+    features.push({type:"Feature",geometry:{type:"Point",coordinates:[lon,lat]},properties:{id:o.id,timestamp:o.timestamp,src_ip:o.source_ip,dst_ip:o.destination_ip,
+      severity:sev,place:"Synthetic location",event_type:o.event_type,description:o.description,threat_score:score,flagged,analysis:rule?rule[2]:"No predefined suspicious pattern matched"}});
+  }
+  const lines=["RUN SUCCESS",...Object.entries(counts).map(([k,v])=>`${k}: ${v}`),"queue_size: n/a (browser)",
+    `accounting_ok: ${counts.submitted===counts.rejected+counts.dropped+counts.duplicates+counts.written}`];
+  return {geojson:{type:"FeatureCollection",features},report:lines.join("\n")};
+}
+function fallbackGlobe(why){
+  if(viewer){try{viewer.destroy();}catch{}viewer=null;entityRows=[];$("globe").replaceChildren();}
+  $("badge").textContent=`Renderer: three.js globe (${why})`;globe3.showPage(true);
+  globe3.setEvents(events,visible);refresh();
+}
+let serverPython=null;
+async function analyze(file){
+  const text=await file.text();
+  $("report").textContent="Running the pipeline…";$("loadError").style.display="none";
+  if(serverPython&&text.length<=512*1024){
+    try{
+      const r=await fetch(`/api/cyber/atlas?queue=${encodeURIComponent($("queue").value)}`,{method:"POST",headers:{"content-type":"text/csv"},body:text,signal:AbortSignal.timeout(30000)});
+      const data=await r.json();
+      if(!r.ok)throw new Error(data.error||"Pipeline failed");
+      loadGeoJSON(data.geojson);
+      showReport(data.report+(data.rejects?.length?`\n\nrejected rows:\n${data.rejects.slice(0,8).join("\n")}`:""),`coordinator.py on the server · ${data.python}`);
+      return;
+    }catch(err){$("loadError").style.display="block";$("loadError").textContent=`Server pipeline: ${err.message}. Using the browser rules instead.`;}
+  }
+  const out=browserPipeline(text);loadGeoJSON(out.geojson);showReport(out.report,"Browser rules (same scoring as coordinator.py, no process queue)");
+}
+
+async function init(){
+  $("minSev").addEventListener("change",refresh);
+  $("prev").addEventListener("click",()=>step(-1));
+  $("next").addEventListener("click",()=>step(1));
+  $("events").addEventListener("click",ev=>{const b=ev.target.closest("button[data-id]");if(b)showDetail(events.find(e=>String(e.id)===b.dataset.id));});
+  $("file").addEventListener("change",ev=>{
+    const f=ev.target.files[0];if(!f)return;
+    f.text().then(t=>{loadGeoJSON(JSON.parse(t));showReport("","Loaded GeoJSON file (no pipeline run)");}).catch(err=>{$("loadError").style.display="block";$("loadError").textContent="Could not read GeoJSON: "+err.message;});
+  });
+  $("csv").addEventListener("change",ev=>{const f=ev.target.files[0];if(f)analyze(f).catch(err=>{$("loadError").style.display="block";$("loadError").textContent="Could not analyze CSV: "+err.message;});ev.target.value="";});
+  // Drag and drop: CSV runs through the pipeline, GeoJSON loads directly.
+  let depth=0;
+  addEventListener("dragenter",ev=>{if([...ev.dataTransfer?.types||[]].includes("Files")){depth++;document.body.classList.add("dragging");}});
+  addEventListener("dragleave",()=>{if(--depth<=0){depth=0;document.body.classList.remove("dragging");}});
+  addEventListener("dragover",ev=>{if([...ev.dataTransfer?.types||[]].includes("Files"))ev.preventDefault();});
+  addEventListener("drop",ev=>{
+    depth=0;document.body.classList.remove("dragging");
+    const f=ev.dataTransfer?.files?.[0];if(!f)return;ev.preventDefault();
+    if(/\.(geo)?json$/i.test(f.name))f.text().then(t=>{loadGeoJSON(JSON.parse(t));showReport("","Loaded GeoJSON file (no pipeline run)");}).catch(err=>{$("loadError").style.display="block";$("loadError").textContent="Could not read GeoJSON: "+err.message;});
+    else analyze(f).catch(err=>{$("loadError").style.display="block";$("loadError").textContent="Could not analyze CSV: "+err.message;});
+  });
+  $("sample").addEventListener("click",()=>{if(sample)loadGeoJSON(sample);loadSampleReport();});
+  fetch("/api/cyber/atlas").then(r=>r.ok?r.json():null).then(s=>{serverPython=s?.pipeline?s.python:null;}).catch(()=>{});
+
+  try{await loadCesium();startGlobe();}
+  catch(err){console.warn(err);fallbackGlobe("CesiumJS unavailable");}
+  if(sample)loadGeoJSON(sample);
+  else fetch("out/events.geojson").then(r=>{if(!r.ok)throw new Error("No exported event data found.");return r.json();}).then(loadGeoJSON).catch(err=>{$("status").textContent=err.message;});
+  loadSampleReport();
+
+  const s=await globe3.support();
+  $("enterVR").hidden=!s.vr;$("enterAR").hidden=!s.ar||s.vr;
+  if(!s.vr&&!s.ar){
+    $("xrhint").hidden=false;
+    $("xrhint").textContent=!globalThis.isSecureContext?"VR and AR need an https:// address."
+      :"VR: open this page in the Meta Quest browser. AR: Chrome on Android.";
+  }
+  const go=mode=>globe3.enter(mode).catch(err=>{$("loadError").style.display="block";$("loadError").textContent="Could not start the headset view: "+err.message;});
+  $("enterVR").addEventListener("click",()=>go("immersive-vr"));
+  $("enterAR").addEventListener("click",()=>go("immersive-ar"));
+}
+// ---------- Keyboard: works for both globes (CesiumJS and the three.js fallback) ----------
+function homeView(){
+  if(viewer){
+    if(events.length)viewer.camera.flyToBoundingSphere(Cesium.BoundingSphere.fromPoints(events.map(e=>Cesium.Cartesian3.fromDegrees(e.lon,e.lat))),{duration:0.8});
+    else viewer.camera.flyHome(0.8);
+  }else globe3.reset();
+}
+function turn(dLon,dLat){
+  if(viewer){
+    const c=viewer.camera, a=Cesium.Math.toRadians(6);
+    // Like a map: Left shows places to the west, Up shows places to the north.
+    if(dLon)dLon<0?c.rotateLeft(a):c.rotateRight(a);
+    if(dLat)dLat>0?c.rotateDown(a*0.8):c.rotateUp(a*0.8);
+  }else globe3.nudge(-dLon*0.12,dLat*0.1);
+}
+function zoomBy(inward){
+  if(viewer){
+    const c=viewer.camera, h=c.positionCartographic.height, ssc=viewer.scene.screenSpaceCameraController;
+    if(inward&&h>ssc.minimumZoomDistance*1.3)c.zoomIn(h*0.25);
+    if(!inward&&h<ssc.maximumZoomDistance/1.4)c.zoomOut(h*0.33);
+  }else globe3.zoom(inward?0.85:1.18);
+}
+document.addEventListener("keydown",ev=>{
+  const t=ev.target;
+  if(ev.ctrlKey||ev.metaKey||ev.altKey||globe3.presenting)return;
+  if(t&&(t.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)))return;   // typing or choosing in a form
+  const k=ev.key;
+  const keys={ArrowLeft:()=>turn(-1,0),a:()=>turn(-1,0),A:()=>turn(-1,0),ArrowRight:()=>turn(1,0),d:()=>turn(1,0),D:()=>turn(1,0),
+    ArrowUp:()=>turn(0,1),w:()=>turn(0,1),W:()=>turn(0,1),ArrowDown:()=>turn(0,-1),s:()=>turn(0,-1),S:()=>turn(0,-1),
+    "+":()=>zoomBy(true),"=":()=>zoomBy(true),PageUp:()=>zoomBy(true),"-":()=>zoomBy(false),"_":()=>zoomBy(false),PageDown:()=>zoomBy(false),
+    "0":homeView,Home:homeView,r:homeView,R:homeView,n:()=>step(1),N:()=>step(1),"]":()=>step(1),p:()=>step(-1),P:()=>step(-1),"[":()=>step(-1),
+    f:()=>setFilter((minLevel()+1)%4),F:()=>setFilter((minLevel()+1)%4),Escape:()=>showDetail(null)};
+  const run=keys[k]; if(!run)return;
+  ev.preventDefault(); run();
+});
+if(/[?&]debug=1\b/.test(location.search))globalThis.__atlas={globe3,get viewer(){return viewer;},turn,zoomBy,homeView};
+
+function loadSampleReport(){fetch("out/report.txt").then(r=>r.ok?r.text():"").then(t=>showReport(t.trim(),"coordinator.py · bundled sample run")).catch(()=>{});}
+init();
+
+// ---------- Voice: Sentinel (Claude) with instant local commands ----------
+const LEVEL={all:0,everything:0,medium:1,high:2,critical:3};
+import('../../shared/alvernia-voice.js').then(({createVoice})=>createVoice({
+  app:'atlas',
+  widget:{label:'Ask Sentinel',accent:'#3DD6C5',ink:'#0F1B2D',hint:'Say “critical only”, “next event”, “event 3”, or ask what the numbers mean.'},
+  context:()=>({screen:'Threat Atlas',pipeline:ranOn,report,filter:FILTER_LABELS[minLevel()],
+    selected:selected&&{id:selected.id,severity:selected.sev,score:selected.score,type:selected.type,analysis:selected.analysis},
+    events:ranked().slice(0,40).map(e=>({id:e.id,severity:e.sev,score:e.score,type:e.type,flagged:e.flagged,description:e.description.slice(0,120)}))}),
+  commands:[
+    {name:'filter',match:/^(?:show\s+(?:me\s+)?)?(all|everything|medium|high|critical)(?:\s+(?:only|and above|or higher|plus))?(?:\s+events)?$/,run:m=>{setFilter(LEVEL[m[1]]);return `Showing ${FILTER_LABELS[LEVEL[m[1]]].toLowerCase()} events.`;}},
+    {name:'next',match:/^(?:next|next (?:event|one))$/,run:()=>step(1)?'':'There are no events to show.'},
+    {name:'previous',match:/^(?:previous|back|previous (?:event|one)|last one)$/,run:()=>step(-1)?'':'There are no events to show.'},
+    {name:'event',match:/^(?:show(?: me)?\s+)?(?:event|evt)\s*(?:number\s+)?(\d{1,4})$/,run:m=>{const e=events.find(x=>Number(String(x.id).match(/(\d+)\s*$/)?.[1])===Number(m[1]));if(!e)return `There is no event ${m[1]}.`;showDetail(e);return '';}},
+    {name:'vr',match:/^(?:enter vr|go into vr|start vr|view in (?:vr|ar))$/,run:()=>{const b=!$("enterVR").hidden?$("enterVR"):$("enterAR");if(b.hidden)return 'VR is not available on this device.';b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse');b.focus();return 'Pinch the glowing Enter button to start. The headset needs a tap or pinch to begin.';}},
+    {name:'cyber',match:/^(?:go )?back(?: to cyber ?os)?$|^(?:open )?cyber ?os$/,run:()=>{setTimeout(()=>{location.href='../';},700);return 'Back to CyberOS.';}},
+  ],
+  onAction:a=>{
+    if(a.do==='filter'&&a.level in LEVEL)setFilter(LEVEL[a.level]);
+    else if(a.do==='show'){const e=events.find(x=>x.id===a.id);if(e){if(!visible(e))setFilter(0);showDetail(e);}}
+  },
+})).catch(()=>{});
+</script>
+</body>
+</html>
